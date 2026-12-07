@@ -12,10 +12,13 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Rellotge" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Ccircle cx='32' cy='33' r='17' fill='none' stroke='%23ff4b39' stroke-width='4'/%3E%3Cpath d='M32 22v11l8 5' fill='none' stroke='%23ff4b39' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='33' r='2.5' fill='%23ff4b39'/%3E%3C/svg%3E"
     />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <title>Rellotge</title>
     <style>
       :root {
@@ -1056,6 +1059,14 @@
         applyPrefs();
         scheduleTick();
         showUi();
+
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js').catch(() => {
+              /* El rellotge funciona igualment sense service worker. */
+            });
+          });
+        }
 
         requestAnimationFrame(() => {
           fitTime();

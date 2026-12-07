@@ -1,8 +1,8 @@
 # Rellotge
 
-Rellotge digital a pantalla completa, amb estil de despertador i fons totalment negre. És un
-fitxer únic, sense dependències ni pas de compilació: funciona obrint `index.html` amb qualsevol
-navegador modern i no envia res a la xarxa.
+Rellotge digital a pantalla completa, amb estil de despertador i fons totalment negre. Funciona
+obrint `index.html` amb qualsevol navegador modern i no envia res a la xarxa. És instal·lable com
+a app (PWA) i funciona sense connexió.
 
 ## Ús
 
@@ -30,6 +30,15 @@ Les preferències (format, segons, data i color) es desen al `localStorage` del 
 - En navegadors sense API de pantalla completa (per exemple Safari a l'iPhone), un avís recorda
   que es pot afegir la pàgina a la pantalla d'inici per veure-la sense barres.
 
+## Instal·lació
+
+En un navegador compatible (Chrome/Edge/Android, etc.), obre l'app i usa l'opció
+**Instal·la l'aplicació** / **Afegeix a la pantalla d'inici**. Un cop instal·lada, s'obre en
+mode aplicació i funciona sense connexió.
+
 ## Estructura
 
 - `index.html` — tota l'app (HTML, CSS i JavaScript).
+- `manifest.webmanifest` — manifest de la PWA.
+- `sw.js` — service worker per a ús sense connexió.
+- `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` — icones.
