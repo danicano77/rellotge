@@ -96,6 +96,7 @@
         width: min(90vw, 900px);
         height: auto;
         overflow: visible;
+        transition: transform 0.25s ease;
       }
 
       .seg {
@@ -710,6 +711,7 @@
           ];
 
           values.forEach((value, index) => renderDigit(digitSlots[index], value));
+          applyOpticalCenter();
 
           renderDate(now);
 
@@ -769,11 +771,42 @@
           timeSvg.style.height = `${Math.round(height)}px`;
         }
 
+        function applyOpticalCenter() {
+          const vbWidth = prefs.seconds ? WIDTH_SECONDS : WIDTH_MINUTES;
+          let minX = Infinity;
+          let maxX = -Infinity;
+          const visibleCount = prefs.seconds ? 6 : 4;
+
+          for (let i = 0; i < visibleCount; i++) {
+            const slot = digitSlots[i];
+            const dx = DIGIT_X[i];
+            for (const [name, node] of slot.segments) {
+              if (!node.classList.contains('on')) continue;
+              const seg = SEGMENTS[name];
+              minX = Math.min(minX, dx + seg[0]);
+              maxX = Math.max(maxX, dx + seg[0] + seg[2]);
+            }
+          }
+
+          if (!Number.isFinite(minX) || !Number.isFinite(maxX)) {
+            timeSvg.style.transform = '';
+            return;
+          }
+
+          const inkCenter = (minX + maxX) / 2;
+          const boxCenter = vbWidth / 2;
+          const svgWidth = timeSvg.getBoundingClientRect().width;
+          const scale = svgWidth / vbWidth;
+          const shift = (boxCenter - inkCenter) * scale;
+          timeSvg.style.transform = Math.abs(shift) > 0.5 ? `translateX(${shift.toFixed(2)}px)` : '';
+        }
+
         function scheduleFit() {
           if (fitRaf) return;
           fitRaf = requestAnimationFrame(() => {
             fitRaf = 0;
             fitTime();
+            applyOpticalCenter();
           });
         }
 
