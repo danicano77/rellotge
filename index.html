@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Rellotge digital a pantalla completa amb fons negre, estil despertador."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Ccircle cx='32' cy='33' r='17' fill='none' stroke='%23ff4b39' stroke-width='4'/%3E%3Cpath d='M32 22v11l8 5' fill='none' stroke='%23ff4b39' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='33' r='2.5' fill='%23ff4b39'/%3E%3C/svg%3E"
+    />
+    <title>Rellotge</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #000000;
+        --led: #ff4b39;
+        --led-rgb: 255, 75, 57;
+        --led-bright: #ff8a7d;
+        --led-soft: rgba(var(--led-rgb), 0.14);
+        --led-line: rgba(var(--led-rgb), 0.28);
+        --text: #f2f2f2;
+        --muted: #8c8c8c;
+        --line: rgba(255, 255, 255, 0.09);
+        --panel: rgba(14, 14, 14, 0.8);
+
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+          Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        height: 100%;
+        background: var(--bg);
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+      }
+
+      body.idle {
+        cursor: none;
+      }
+
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      .stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: var(--bg);
+        padding: clamp(12px, 3.2vmin, 44px);
+        padding-top: calc(clamp(12px, 3.2vmin, 44px) + env(safe-area-inset-top));
+        padding-right: calc(clamp(12px, 3.2vmin, 44px) + env(safe-area-inset-right));
+        padding-bottom: calc(clamp(12px, 3.2vmin, 44px) + env(safe-area-inset-bottom));
+        padding-left: calc(clamp(12px, 3.2vmin, 44px) + env(safe-area-inset-left));
+      }
+
+      .clock {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        max-width: 100%;
+      }
+
+      #time {
+        display: block;
+        width: min(90vw, 900px);
+        height: auto;
+        overflow: visible;
+      }
+
+      .seg {
+        fill: var(--led);
+        opacity: 0.055;
+        transition: opacity 0.12s linear;
+      }
+
+      .seg.on {
+        opacity: 1;
+        filter: drop-shadow(0 0 2px rgba(var(--led-rgb), 0.55))
+          drop-shadow(0 0 9px rgba(var(--led-rgb), 0.22));
+      }
+
+      .colon {
+        animation: colon-blink 1s steps(1, end) infinite;
+      }
+
+      .colon .dot {
+        fill: var(--led);
+      }
+
+      @keyframes colon-blink {
+        0%,
+        49.999% {
+          opacity: 1;
+        }
+        50%,
+        100% {
+          opacity: 0.055;
+        }
+      }
+
+      .meta {
+        position: absolute;
+        top: calc(100% + clamp(12px, 2.8vmin, 36px));
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: baseline;
+        gap: 0.55em;
+        width: max-content;
+        max-width: min(92vw, 900px);
+        padding: 0 0.5em;
+        font-size: clamp(0.8rem, 0.5rem + 1.2vmin, 1.05rem);
+        line-height: 1.4;
+        letter-spacing: 0.09em;
+        color: var(--muted);
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .meta[hidden] {
+        display: none;
+      }
+
+      #period {
+        color: rgba(var(--led-rgb), 0.88);
+        font-weight: 600;
+        letter-spacing: 0.16em;
+      }
+
+      .meta .sep {
+        color: rgba(255, 255, 255, 0.22);
+      }
+
+      .ui {
+        position: fixed;
+        left: 50%;
+        bottom: calc(16px + env(safe-area-inset-bottom));
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        max-width: calc(100vw - 24px);
+        padding: 6px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        -webkit-backdrop-filter: blur(14px) saturate(120%);
+        backdrop-filter: blur(14px) saturate(120%);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 10px);
+        transition:
+          opacity 0.3s ease,
+          transform 0.3s ease;
+      }
+
+      .ui.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+      }
+
+      .chip {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 9px 13px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: transparent;
+        color: #b9b9b9;
+        font-size: 0.82rem;
+        font-weight: 550;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          color 0.15s ease,
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .chip:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.06);
+      }
+
+      .chip:focus-visible {
+        outline: 2px solid var(--led);
+        outline-offset: 2px;
+      }
+
+      .chip[aria-pressed='true'] {
+        color: var(--led-bright);
+        background: var(--led-soft);
+      }
+
+      .chip.primary {
+        color: var(--led-bright);
+        background: rgba(var(--led-rgb), 0.15);
+      }
+
+      .chip.primary:hover {
+        color: #ffffff;
+        background: rgba(var(--led-rgb), 0.26);
+      }
+
+      .chip svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+      }
+
+      .color-chip {
+        position: relative;
+        padding-right: 14px;
+      }
+
+      .color-swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--led);
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 10px rgba(var(--led-rgb), 0.35);
+        flex-shrink: 0;
+      }
+
+      .color-chip input[type='color'] {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+        padding: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .icon-exit {
+        display: none;
+      }
+
+      body.is-fullscreen .icon-enter {
+        display: none;
+      }
+
+      body.is-fullscreen .icon-exit {
+        display: inline-flex;
+      }
+
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(78px + env(safe-area-inset-bottom));
+        z-index: 11;
+        width: max-content;
+        max-width: min(92vw, 440px);
+        padding: 10px 15px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #141414;
+        color: #dddddd;
+        font-size: 0.82rem;
+        line-height: 1.45;
+        text-align: center;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 8px);
+        transition:
+          opacity 0.25s ease,
+          transform 0.25s ease;
+      }
+
+      .toast.visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .no-script {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #000000;
+        color: var(--muted);
+        font-size: 0.95rem;
+        text-align: center;
+      }
+
+      @media (max-width: 520px) {
+        #full-label {
+          display: none;
+        }
+
+        .chip {
+          padding: 9px 12px;
+        }
+      }
+
+      @media (max-width: 380px) {
+        .ui {
+          gap: 2px;
+          padding: 5px;
+        }
+
+        .chip {
+          padding: 9px 10px;
+          font-size: 0.78rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.001ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.001ms !important;
+        }
+
+        .colon {
+          animation: none !important;
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage" id="stage" aria-label="Rellotge digital">
+      <div class="clock">
+        <svg
+          id="time"
+          viewBox="0 0 256 100"
+          width="768"
+          height="300"
+          preserveAspectRatio="xMidYMid meet"
+          aria-hidden="true"
+          focusable="false"
+        ></svg>
+        <div class="meta" id="meta">
+          <span id="date"></span>
+          <span class="sep" id="sep" aria-hidden="true">·</span>
+          <span id="period" hidden>AM</span>
+        </div>
+        <p class="sr-only" id="sr-time" aria-live="off"></p>
+      </div>
+    </main>
+
+    <div class="ui" id="ui" role="toolbar" aria-label="Controls del rellotge">
+      <button
+        class="chip"
+        id="btn-format"
+        type="button"
+        title="Format 12/24 h (H)"
+        aria-label="Format de 24 hores. Canvia a 12 hores."
+      >
+        24 h
+      </button>
+      <button
+        class="chip"
+        id="btn-seconds"
+        type="button"
+        title="Mostra els segons (S)"
+        aria-pressed="false"
+      >
+        Segons
+      </button>
+      <button class="chip" id="btn-date" type="button" title="Mostra la data (D)" aria-pressed="true">
+        Data
+      </button>
+      <label class="chip color-chip" title="Color de l'hora" aria-label="Color de l'hora">
+        <span class="color-swatch" id="color-swatch" aria-hidden="true"></span>
+        <span class="color-label">Color</span>
+        <input id="color-input" type="color" value="#ff4b39" />
+      </label>
+      <button
+        class="chip primary"
+        id="btn-full"
+        type="button"
+        title="Pantalla completa (F)"
+        aria-label="Pantalla completa"
+      >
+        <span class="icon-enter" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+            <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+            <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+            <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+          </svg>
+        </span>
+        <span class="icon-exit" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+            <path d="M16 3v3a2 2 0 0 0 2 2h3" />
+            <path d="M8 21v-3a2 2 0 0 0-2-2H3" />
+            <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+          </svg>
+        </span>
+        <span id="full-label">Pantalla completa</span>
+      </button>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <noscript>
+      <p class="no-script">Cal activar JavaScript per veure el rellotge.</p>
+    </noscript>
+
+    <script>
+      (() => {
+        'use strict';
+
+        const STORAGE_KEY = 'rellotge.prefs.v1';
+        const DEFAULTS = { h24: true, seconds: false, date: true, color: '#ff4b39' };
+
+        const SVG_NS = 'http://www.w3.org/2000/svg';
+        const SEGMENTS = {
+          a: [7.5, 0.5, 35, 9],
+          b: [40.5, 11, 9, 33],
+          c: [40.5, 56, 9, 33],
+          d: [7.5, 90.5, 35, 9],
+          e: [0.5, 56, 9, 33],
+          f: [0.5, 11, 9, 33],
+          g: [7.5, 45.5, 35, 9],
+        };
+        const DIGIT_SEGMENTS = [
+          'abcdef',
+          'bc',
+          'abdeg',
+          'abcdg',
+          'bcfg',
+          'acdfg',
+          'acdefg',
+          'abc',
+          'abcdefg',
+          'abcdfg',
+        ];
+        const DIGIT_X = [0, 58, 148, 206, 296, 354];
+        const COLON_X = [118, 266];
+        const WIDTH_SECONDS = 404;
+        const WIDTH_MINUTES = 256;
+
+        const stage = document.getElementById('stage');
+        const clock = stage.querySelector('.clock');
+        const timeSvg = document.getElementById('time');
+        const meta = document.getElementById('meta');
+        const dateEl = document.getElementById('date');
+        const periodEl = document.getElementById('period');
+        const sepEl = document.getElementById('sep');
+        const srTime = document.getElementById('sr-time');
+        const ui = document.getElementById('ui');
+        const btnFormat = document.getElementById('btn-format');
+        const btnSeconds = document.getElementById('btn-seconds');
+        const btnDate = document.getElementById('btn-date');
+        const colorInput = document.getElementById('color-input');
+        const btnFull = document.getElementById('btn-full');
+        const fullLabel = document.getElementById('full-label');
+        const toastEl = document.getElementById('toast');
+
+        const dateFormatter = new Intl.DateTimeFormat('ca-ES', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+
+        let prefs = loadPrefs();
+        let digitSlots = [];
+        let colonSlots = [];
+        let lastDateStamp = '';
+        let lastDateText = '';
+        let lastTitle = '';
+        let lastSrText = '';
+        let tickTimer = 0;
+        let hideTimer = 0;
+        let toastTimer = 0;
+        let fitRaf = 0;
+        let wakeLock = null;
+        let lastPointerMove = 0;
+
+        /* ---------- Preferences ---------- */
+
+        function loadPrefs() {
+          try {
+            const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+            return {
+              h24: typeof raw.h24 === 'boolean' ? raw.h24 : DEFAULTS.h24,
+              seconds: typeof raw.seconds === 'boolean' ? raw.seconds : DEFAULTS.seconds,
+              date: typeof raw.date === 'boolean' ? raw.date : DEFAULTS.date,
+              color:
+                typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)
+                  ? raw.color.toLowerCase()
+                  : DEFAULTS.color,
+            };
+          } catch (error) {
+            return { ...DEFAULTS };
+          }
+        }
+
+        function savePrefs() {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+          } catch (error) {
+            /* localStorage pot estar bloquejat: els canvis valen igualment per a aquesta sessió. */
+          }
+        }
+
+        function hexToRgb(hex) {
+          const value = hex.replace('#', '');
+          return {
+            r: parseInt(value.slice(0, 2), 16),
+            g: parseInt(value.slice(2, 4), 16),
+            b: parseInt(value.slice(4, 6), 16),
+          };
+        }
+
+        function mixWithWhite(hex, amount) {
+          const { r, g, b } = hexToRgb(hex);
+          const mix = (channel) => Math.round(channel + (255 - channel) * amount);
+          const toHex = (channel) => mix(channel).toString(16).padStart(2, '0');
+          return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+        }
+
+        function applyColor(color) {
+          const { r, g, b } = hexToRgb(color);
+          const root = document.documentElement;
+          root.style.setProperty('--led', color);
+          root.style.setProperty('--led-rgb', `${r}, ${g}, ${b}`);
+          root.style.setProperty('--led-bright', mixWithWhite(color, 0.32));
+          root.style.setProperty('--led-soft', `rgba(${r}, ${g}, ${b}, 0.14)`);
+          root.style.setProperty('--led-line', `rgba(${r}, ${g}, ${b}, 0.28)`);
+          const metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', '#000000');
+          if (colorInput && colorInput.value.toLowerCase() !== color) {
+            colorInput.value = color;
+          }
+        }
+
+        /* ---------- Seven-segment display ---------- */
+
+        function svgElement(name, attributes) {
+          const node = document.createElementNS(SVG_NS, name);
+          for (const [key, value] of Object.entries(attributes)) {
+            node.setAttribute(key, value);
+          }
+          return node;
+        }
+
+        function createDigit(index) {
+          const group = svgElement('g', {
+            class: 'digit',
+            transform: `translate(${DIGIT_X[index]} 0)`,
+          });
+          const segments = new Map();
+
+          for (const [name, rect] of Object.entries(SEGMENTS)) {
+            const node = svgElement('rect', {
+              x: rect[0],
+              y: rect[1],
+              width: rect[2],
+              height: rect[3],
+              rx: 4.5,
+              class: 'seg',
+            });
+            group.appendChild(node);
+            segments.set(name, node);
+          }
+
+          return { group, segments, value: -1 };
+        }
+
+        function createColon(index) {
+          const group = svgElement('g', {
+            class: 'colon',
+            transform: `translate(${COLON_X[index]} 0)`,
+          });
+          for (const y of [28, 60]) {
+            group.appendChild(
+              svgElement('rect', { x: 4, y, width: 12, height: 12, rx: 3, class: 'dot' }),
+            );
+          }
+          return group;
+        }
+
+        function buildDisplay() {
+          digitSlots = DIGIT_X.map(() => null);
+
+          const order = [
+            { type: 'digit', index: 0 },
+            { type: 'digit', index: 1 },
+            { type: 'colon', index: 0 },
+            { type: 'digit', index: 2 },
+            { type: 'digit', index: 3 },
+            { type: 'colon', index: 1 },
+            { type: 'digit', index: 4 },
+            { type: 'digit', index: 5 },
+          ];
+
+          for (const item of order) {
+            if (item.type === 'digit') {
+              const digit = createDigit(item.index);
+              digitSlots[item.index] = digit;
+              timeSvg.appendChild(digit.group);
+            } else {
+              const colon = createColon(item.index);
+              colonSlots[item.index] = colon;
+              timeSvg.appendChild(colon);
+            }
+          }
+
+          // Alinea el parpelleig dels dos punts amb el segon actual.
+          const phase = new Date().getMilliseconds();
+          for (const colon of colonSlots) {
+            colon.style.animationDelay = `-${phase}ms`;
+          }
+
+          applySecondsVisibility();
+        }
+
+        function renderDigit(slot, value) {
+          if (slot.value === value) return;
+          slot.value = value;
+          const active = DIGIT_SEGMENTS[value];
+          for (const [name, node] of slot.segments) {
+            node.classList.toggle('on', active.includes(name));
+          }
+        }
+
+        /* ---------- Time rendering ---------- */
+
+        function capitalize(text) {
+          return text.charAt(0).toUpperCase() + text.slice(1);
+        }
+
+        function pad(value) {
+          return String(value).padStart(2, '0');
+        }
+
+        function renderDate(now) {
+          const stamp = now.toDateString();
+          if (stamp !== lastDateStamp) {
+            lastDateStamp = stamp;
+            lastDateText = capitalize(dateFormatter.format(now));
+            dateEl.textContent = lastDateText;
+          }
+        }
+
+        function render(now = new Date()) {
+          const hours24 = now.getHours();
+          const hours = prefs.h24 ? hours24 : hours24 % 12 || 12;
+          const minutes = now.getMinutes();
+          const seconds = now.getSeconds();
+          const values = [
+            Math.floor(hours / 10),
+            hours % 10,
+            Math.floor(minutes / 10),
+            minutes % 10,
+            Math.floor(seconds / 10),
+            seconds % 10,
+          ];
+
+          values.forEach((value, index) => renderDigit(digitSlots[index], value));
+
+          renderDate(now);
+
+          const showPeriod = !prefs.h24;
+          const period = hours24 < 12 ? 'AM' : 'PM';
+          periodEl.textContent = period;
+          periodEl.hidden = !showPeriod;
+          sepEl.hidden = !showPeriod || !prefs.date;
+          meta.hidden = !prefs.date && !showPeriod;
+
+          const displayTime = `${pad(hours)}:${pad(minutes)}`;
+          const title = showPeriod ? `${displayTime} ${period}` : displayTime;
+          if (title !== lastTitle) {
+            lastTitle = title;
+            document.title = title;
+          }
+
+          const srText = `Són les ${displayTime}${showPeriod ? ` ${period}` : ''}. ${lastDateText}.`;
+          if (srText !== lastSrText) {
+            lastSrText = srText;
+            srTime.textContent = srText;
+          }
+        }
+
+        function scheduleTick() {
+          clearTimeout(tickTimer);
+          // S'alinea amb el canvi de segon del rellotge del sistema.
+          const delay = 1000 - (Date.now() % 1000) + 20;
+          tickTimer = window.setTimeout(() => {
+            render();
+            scheduleTick();
+          }, delay);
+        }
+
+        /* ---------- Layout ---------- */
+
+        function fitTime() {
+          const styles = getComputedStyle(stage);
+          const paddingX =
+            parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
+          const paddingY =
+            parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom);
+
+          const availableWidth = Math.max(0, stage.clientWidth - paddingX - 8);
+          const availableHeight = Math.max(0, stage.clientHeight - paddingY - 8);
+
+          const metaHeight = meta.hidden ? 0 : meta.offsetHeight;
+          const metaGap = metaHeight ? Math.max(12, Math.min(36, window.innerHeight * 0.028)) : 0;
+          // Reserva espai per la data sota el rellotge perquè no trepitgi la vora inferior.
+          const reserveBelow = metaHeight ? metaHeight + metaGap : 0;
+          const heightForTime = Math.max(0, availableHeight - reserveBelow);
+
+          const ratio = (prefs.seconds ? WIDTH_SECONDS : WIDTH_MINUTES) / 100;
+          const height = Math.max(40, Math.min(heightForTime, availableWidth / ratio));
+
+          timeSvg.style.width = `${Math.round(height * ratio)}px`;
+          timeSvg.style.height = `${Math.round(height)}px`;
+        }
+
+        function scheduleFit() {
+          if (fitRaf) return;
+          fitRaf = requestAnimationFrame(() => {
+            fitRaf = 0;
+            fitTime();
+          });
+        }
+
+        /* ---------- Controls and preferences ---------- */
+
+        function applySecondsVisibility() {
+          const show = prefs.seconds;
+          timeSvg.setAttribute('viewBox', `0 0 ${show ? WIDTH_SECONDS : WIDTH_MINUTES} 100`);
+          colonSlots[1].style.display = show ? '' : 'none';
+          digitSlots[4].group.style.display = show ? '' : 'none';
+          digitSlots[5].group.style.display = show ? '' : 'none';
+        }
+
+        function syncControls() {
+          btnFormat.textContent = prefs.h24 ? '24 h' : '12 h';
+          btnFormat.setAttribute(
+            'aria-label',
+            prefs.h24
+              ? 'Format de 24 hores. Canvia a 12 hores.'
+              : 'Format de 12 hores. Canvia a 24 hores.',
+          );
+          btnSeconds.setAttribute('aria-pressed', String(prefs.seconds));
+          btnDate.setAttribute('aria-pressed', String(prefs.date));
+          if (colorInput) colorInput.value = prefs.color;
+        }
+
+        function applyPrefs() {
+          applyColor(prefs.color);
+          applySecondsVisibility();
+          syncControls();
+          render();
+          scheduleFit();
+        }
+
+        function toggleFormat() {
+          prefs.h24 = !prefs.h24;
+          savePrefs();
+          applyPrefs();
+          showUi();
+        }
+
+        function toggleSeconds() {
+          prefs.seconds = !prefs.seconds;
+          savePrefs();
+          applyPrefs();
+          showUi();
+        }
+
+        function toggleDate() {
+          prefs.date = !prefs.date;
+          savePrefs();
+          applyPrefs();
+          showUi();
+        }
+
+        function setColor(color) {
+          if (!/^#[0-9a-fA-F]{6}$/.test(color)) return;
+          prefs.color = color.toLowerCase();
+          applyColor(prefs.color);
+          savePrefs();
+          showUi();
+        }
+
+        /* ---------- Fullscreen ---------- */
+
+        function fullscreenElement() {
+          return document.fullscreenElement || document.webkitFullscreenElement || null;
+        }
+
+        async function toggleFullscreen() {
+          const current = fullscreenElement();
+
+          try {
+            if (current) {
+              if (document.exitFullscreen) {
+                await document.exitFullscreen();
+              } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+              }
+              return;
+            }
+
+            const element = document.documentElement;
+            if (element.requestFullscreen) {
+              await element.requestFullscreen({ navigationUI: 'hide' });
+            } else if (element.webkitRequestFullscreen) {
+              element.webkitRequestFullscreen();
+            } else {
+              toast(
+                "Aquest navegador no permet la pantalla completa. Afegeix la pàgina a la pantalla d'inici per veure-la sense barres.",
+              );
+            }
+          } catch (error) {
+            toast("No s'ha pogut activar la pantalla completa.");
+          }
+        }
+
+        function syncFullscreenUi() {
+          const active = Boolean(fullscreenElement());
+          document.body.classList.toggle('is-fullscreen', active);
+          fullLabel.textContent = active ? 'Surt' : 'Pantalla completa';
+          btnFull.setAttribute(
+            'aria-label',
+            active ? 'Surt de la pantalla completa' : 'Pantalla completa',
+          );
+          btnFull.title = active
+            ? 'Surt de la pantalla completa (F)'
+            : 'Pantalla completa (F)';
+        }
+
+        /* ---------- Wake lock ---------- */
+
+        async function requestWakeLock() {
+          if (!('wakeLock' in navigator) || !fullscreenElement() || wakeLock) return;
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => {
+              wakeLock = null;
+            });
+          } catch (error) {
+            wakeLock = null;
+          }
+        }
+
+        async function releaseWakeLock() {
+          const lock = wakeLock;
+          wakeLock = null;
+          if (lock) {
+            try {
+              await lock.release();
+            } catch (error) {
+              /* La pantalla ja s'havia alliberat. */
+            }
+          }
+        }
+
+        /* ---------- Interface visibility ---------- */
+
+        function showUi(autoHide = true) {
+          window.clearTimeout(hideTimer);
+          ui.classList.add('visible');
+          document.body.classList.remove('idle');
+
+          if (autoHide) {
+            const delay = fullscreenElement() ? 3200 : 5200;
+            hideTimer = window.setTimeout(hideUi, delay);
+          }
+        }
+
+        function hideUi() {
+          window.clearTimeout(hideTimer);
+          ui.classList.remove('visible');
+          if (!ui.matches(':focus-within')) {
+            document.body.classList.add('idle');
+          }
+        }
+
+        function toast(message, duration = 4200) {
+          toastEl.textContent = message;
+          toastEl.classList.add('visible');
+          window.clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(() => {
+            toastEl.classList.remove('visible');
+          }, duration);
+          showUi();
+        }
+
+        /* ---------- Events ---------- */
+
+        btnFormat.addEventListener('click', toggleFormat);
+        btnSeconds.addEventListener('click', toggleSeconds);
+        btnDate.addEventListener('click', toggleDate);
+        colorInput.addEventListener('input', (event) => setColor(event.target.value));
+        colorInput.addEventListener('change', (event) => setColor(event.target.value));
+        btnFull.addEventListener('click', toggleFullscreen);
+
+        stage.addEventListener('pointerdown', () => showUi());
+        window.addEventListener(
+          'pointermove',
+          () => {
+            const now = performance.now();
+            if (now - lastPointerMove < 220) return;
+            lastPointerMove = now;
+            showUi();
+          },
+          { passive: true },
+        );
+        window.addEventListener('keydown', (event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) {
+            showUi();
+            return;
+          }
+          const key = event.key.toLowerCase();
+          if (key === 'f') {
+            event.preventDefault();
+            toggleFullscreen();
+          } else if (key === 's') {
+            toggleSeconds();
+          } else if (key === 'd') {
+            toggleDate();
+          } else if (key === 'h') {
+            toggleFormat();
+          } else {
+            showUi();
+          }
+        });
+
+        ui.addEventListener('pointerenter', () => window.clearTimeout(hideTimer));
+        ui.addEventListener('pointerleave', () => showUi());
+        ui.addEventListener('focusin', () => window.clearTimeout(hideTimer));
+        ui.addEventListener('focusout', () => showUi());
+
+        for (const eventName of ['fullscreenchange', 'webkitfullscreenchange']) {
+          document.addEventListener(eventName, () => {
+            syncFullscreenUi();
+            if (fullscreenElement()) {
+              requestWakeLock();
+            } else {
+              releaseWakeLock();
+            }
+            showUi();
+            scheduleFit();
+          });
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) {
+            render();
+            scheduleTick();
+            scheduleFit();
+            if (fullscreenElement()) requestWakeLock();
+          }
+        });
+
+        window.addEventListener('resize', scheduleFit);
+        window.addEventListener('orientationchange', scheduleFit);
+
+        if ('ResizeObserver' in window) {
+          new ResizeObserver(scheduleFit).observe(stage);
+          new ResizeObserver(scheduleFit).observe(meta);
+        }
+
+        /* ---------- Start ---------- */
+
+        buildDisplay();
+        syncFullscreenUi();
+        applyPrefs();
+        scheduleTick();
+        showUi();
+
+        requestAnimationFrame(() => {
+          fitTime();
+          showUi();
+        });
+      })();
+    </script>
+  </body>
+</html>
