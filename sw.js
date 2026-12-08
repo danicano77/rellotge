@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rellotge-v1';
+const CACHE_NAME = 'rellotge-v2';
 const ASSETS = [
   './',
   './index.html',
