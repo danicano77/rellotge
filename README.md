@@ -15,17 +15,18 @@ l'hora amb dígits de set segments i la data en català.
 - **Data**: botó *Data* o tecla **D**.
 - **Format 12/24 h**: botó *24 h*/*12 h* o tecla **H**.
 - **Color**: selector de color per canviar el color de l'hora.
+- **Mida**: botó *Mida* o tecla **M** per triar la mida del rellotge (del 40 % al 100 %).
 - Els controls i el cursor s'amaguen sols al cap d'uns segons; mou el ratolí o toca la pantalla
   per tornar-los a mostrar.
 
-Les preferències (format, segons, data i color) es desen al `localStorage` del navegador.
+Les preferències (format, segons, data, color i mida) es desen al `localStorage` del navegador.
 
 ## Detalls
 
 - Fons `#000` i dígits LED (color configurable, vermell per defecte); els segments apagats queden insinuats.
 - Els dos punts de l'hora parpellegen un cop per segon, alineats amb el rellotge del sistema.
 - La mida dels dígits s'ajusta a la finestra en qualsevol orientació, amb suport per a les
-  àrees segures dels mòbils.
+  àrees segures dels mòbils; el control *Mida* permet reduir-la si es vol.
 - Respecta `prefers-reduced-motion`: amb aquesta opció els punts no parpellegen.
 - En navegadors sense API de pantalla completa (per exemple Safari a l'iPhone), un avís recorda
   que es pot afegir la pàgina a la pantalla d'inici per veure-la sense barres.

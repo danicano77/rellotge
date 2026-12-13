@@ -275,6 +275,95 @@
         cursor: pointer;
       }
 
+      .size-panel {
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 10px);
+        width: min(300px, calc(100vw - 32px));
+        padding: 14px 16px 12px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #0d0d0d;
+        box-shadow: 0 16px 50px rgba(0, 0, 0, 0.65);
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translate(-50%, 6px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease,
+          visibility 0.2s;
+      }
+
+      .size-panel.open {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+      }
+
+      .size-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+        color: var(--muted);
+        font-size: 0.76rem;
+        letter-spacing: 0.04em;
+      }
+
+      #size-value {
+        color: var(--led-bright);
+        font-size: 0.82rem;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+
+      #size-input {
+        display: block;
+        width: 100%;
+        height: 22px;
+        margin: 0;
+        accent-color: var(--led);
+        cursor: pointer;
+      }
+
+      .size-presets {
+        display: flex;
+        gap: 4px;
+        margin-top: 8px;
+      }
+
+      .size-presets button {
+        flex: 1;
+        padding: 6px 4px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #a8a8a8;
+        font-size: 0.72rem;
+        cursor: pointer;
+        transition:
+          color 0.15s ease,
+          background 0.15s ease;
+      }
+
+      .size-presets button:hover {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .size-presets button:focus-visible {
+        outline: 2px solid var(--led);
+        outline-offset: 2px;
+      }
+
+      .size-presets button[aria-pressed='true'] {
+        color: var(--led-bright);
+        background: var(--led-soft);
+      }
+
       .icon-exit {
         display: none;
       }
@@ -341,7 +430,9 @@
       }
 
       @media (max-width: 520px) {
-        #full-label {
+        #full-label,
+        .color-label,
+        .size-label {
           display: none;
         }
 
@@ -428,6 +519,44 @@
         <input id="color-input" type="color" value="#ff4b39" />
       </label>
       <button
+        class="chip"
+        id="btn-size"
+        type="button"
+        title="Mida del rellotge (M)"
+        aria-label="Mida del rellotge"
+        aria-expanded="false"
+        aria-controls="size-panel"
+      >
+        <span class="size-label">Mida</span>
+        <span id="size-chip-value">100%</span>
+      </button>
+      <div
+        class="size-panel"
+        id="size-panel"
+        role="group"
+        aria-label="Mida del rellotge"
+      >
+        <div class="size-head">
+          <span>Mida del rellotge</span>
+          <output id="size-value" for="size-input">100%</output>
+        </div>
+        <input
+          id="size-input"
+          type="range"
+          min="40"
+          max="100"
+          step="5"
+          value="100"
+          aria-label="Mida del rellotge"
+        />
+        <div class="size-presets">
+          <button type="button" data-size="40" aria-pressed="false">Petit</button>
+          <button type="button" data-size="60" aria-pressed="false">Mitjà</button>
+          <button type="button" data-size="80" aria-pressed="false">Gran</button>
+          <button type="button" data-size="100" aria-pressed="true">Màxim</button>
+        </div>
+      </div>
+      <button
         class="chip primary"
         id="btn-full"
         type="button"
@@ -465,7 +594,7 @@
         'use strict';
 
         const STORAGE_KEY = 'rellotge.prefs.v1';
-        const DEFAULTS = { h24: true, seconds: false, date: true, color: '#ff4b39' };
+        const DEFAULTS = { h24: true, seconds: false, date: true, color: '#ff4b39', size: 100 };
 
         const SVG_NS = 'http://www.w3.org/2000/svg';
         const SEGMENTS = {
@@ -507,6 +636,12 @@
         const btnSeconds = document.getElementById('btn-seconds');
         const btnDate = document.getElementById('btn-date');
         const colorInput = document.getElementById('color-input');
+        const btnSize = document.getElementById('btn-size');
+        const sizePanel = document.getElementById('size-panel');
+        const sizeInput = document.getElementById('size-input');
+        const sizeValue = document.getElementById('size-value');
+        const sizeChipValue = document.getElementById('size-chip-value');
+        const sizePresets = [...sizePanel.querySelectorAll('[data-size]')];
         const btnFull = document.getElementById('btn-full');
         const fullLabel = document.getElementById('full-label');
         const toastEl = document.getElementById('toast');
@@ -545,6 +680,9 @@
                 typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color)
                   ? raw.color.toLowerCase()
                   : DEFAULTS.color,
+              size: Number.isFinite(raw.size)
+                ? Math.min(100, Math.max(40, Math.round(raw.size)))
+                : DEFAULTS.size,
             };
           } catch (error) {
             return { ...DEFAULTS };
@@ -768,7 +906,8 @@
           const heightForTime = Math.max(0, availableHeight - reserveBelow);
 
           const ratio = (prefs.seconds ? WIDTH_SECONDS : WIDTH_MINUTES) / 100;
-          const height = Math.max(40, Math.min(heightForTime, availableWidth / ratio));
+          const fitted = Math.max(40, Math.min(heightForTime, availableWidth / ratio));
+          const height = Math.max(40, fitted * (prefs.size / 100));
 
           timeSvg.style.width = `${Math.round(height * ratio)}px`;
           timeSvg.style.height = `${Math.round(height)}px`;
@@ -834,6 +973,15 @@
           btnSeconds.setAttribute('aria-pressed', String(prefs.seconds));
           btnDate.setAttribute('aria-pressed', String(prefs.date));
           if (colorInput) colorInput.value = prefs.color;
+
+          const sizeText = `${prefs.size}%`;
+          if (sizeInput) sizeInput.value = String(prefs.size);
+          if (sizeValue) sizeValue.textContent = sizeText;
+          if (sizeChipValue) sizeChipValue.textContent = sizeText;
+          btnSize.setAttribute('aria-label', `Mida del rellotge: ${sizeText}`);
+          for (const preset of sizePresets) {
+            preset.setAttribute('aria-pressed', String(Number(preset.dataset.size) === prefs.size));
+          }
         }
 
         function applyPrefs() {
@@ -871,6 +1019,29 @@
           applyColor(prefs.color);
           savePrefs();
           showUi();
+        }
+
+        function setSize(value) {
+          const next = Math.min(100, Math.max(40, Math.round(Number(value) || DEFAULTS.size)));
+          prefs.size = next;
+          savePrefs();
+          syncControls();
+          scheduleFit();
+          showUi();
+        }
+
+        function setSizePanel(open) {
+          sizePanel.classList.toggle('open', open);
+          btnSize.setAttribute('aria-expanded', String(open));
+          if (open) {
+            showUi(false);
+          } else {
+            showUi();
+          }
+        }
+
+        function toggleSizePanel() {
+          setSizePanel(!sizePanel.classList.contains('open'));
         }
 
         /* ---------- Fullscreen ---------- */
@@ -953,7 +1124,7 @@
           ui.classList.add('visible');
           document.body.classList.remove('idle');
 
-          if (autoHide) {
+          if (autoHide && !sizePanel.classList.contains('open')) {
             const delay = fullscreenElement() ? 3200 : 5200;
             hideTimer = window.setTimeout(hideUi, delay);
           }
@@ -961,6 +1132,7 @@
 
         function hideUi() {
           window.clearTimeout(hideTimer);
+          if (sizePanel.classList.contains('open')) return;
           ui.classList.remove('visible');
           if (!ui.matches(':focus-within')) {
             document.body.classList.add('idle');
@@ -984,6 +1156,19 @@
         btnDate.addEventListener('click', toggleDate);
         colorInput.addEventListener('input', (event) => setColor(event.target.value));
         colorInput.addEventListener('change', (event) => setColor(event.target.value));
+        btnSize.addEventListener('click', (event) => {
+          event.stopPropagation();
+          toggleSizePanel();
+        });
+        sizeInput.addEventListener('input', (event) => setSize(event.target.value));
+        for (const preset of sizePresets) {
+          preset.addEventListener('click', () => setSize(preset.dataset.size));
+        }
+        document.addEventListener('pointerdown', (event) => {
+          if (!sizePanel.classList.contains('open')) return;
+          if (sizePanel.contains(event.target) || btnSize.contains(event.target)) return;
+          setSizePanel(false);
+        });
         btnFull.addEventListener('click', toggleFullscreen);
 
         stage.addEventListener('pointerdown', () => showUi());
@@ -1012,6 +1197,14 @@
             toggleDate();
           } else if (key === 'h') {
             toggleFormat();
+          } else if (key === 'm') {
+            event.preventDefault();
+            toggleSizePanel();
+          } else if (key === 'escape') {
+            if (sizePanel.classList.contains('open')) {
+              event.preventDefault();
+              setSizePanel(false);
+            }
           } else {
             showUi();
           }
